@@ -3,8 +3,9 @@ var router = express.Router();
 let productModel = require('../schemas/products')
 let { ConvertTitleToSlug } = require('../utils/titleHandler')
 let { getMaxID } = require('../utils/IdHandler')
+let { checkLogin, checkRole } = require('../utils/authHandler')
 
-//getall
+// GET all products: public (không cần đăng nhập)
 router.get('/', async function (req, res, next) {
   // let queries = req.query;
   // let titleQ = queries.title ? queries.title : '';
@@ -24,7 +25,7 @@ router.get('/', async function (req, res, next) {
   let products = await productModel.find({});
   res.send(products)
 });
-//get by ID
+// GET by ID: public (không cần đăng nhập)
 router.get('/:id', async function (req, res, next) {
   try {
     let result = await productModel.find({ _id: req.params.id });
@@ -41,9 +42,8 @@ router.get('/:id', async function (req, res, next) {
     })
   }
 });
-
-
-router.post('/', async function (req, res, next) {
+// CREATE product: chỉ mod, admin
+router.post('/', checkLogin, checkRole(['admin', 'mod']), async function (req, res, next) {
   let newItem = new productModel({
     title: req.body.title,
     slug: ConvertTitleToSlug(req.body.title),
@@ -70,7 +70,9 @@ router.post('/', async function (req, res, next) {
   // //console.log(g);
 
 })
-router.put('/:id', async function (req, res, next) {
+
+// UPDATE product: chỉ mod, admin
+router.put('/:id', checkLogin, checkRole(['admin', 'mod']), async function (req, res, next) {
   let id = req.params.id;
   let updatedItem = await productModel.findByIdAndUpdate(
     id, req.body, {
@@ -78,9 +80,10 @@ router.put('/:id', async function (req, res, next) {
   }
   )
   res.send(updatedItem)
-
 })
-router.delete('/:id', async function (req, res, next) {
+
+// DELETE product: chỉ admin
+router.delete('/:id', checkLogin, checkRole('admin'), async function (req, res, next) {
   let id = req.params.id;
   let updatedItem = await productModel.findByIdAndUpdate(
     id, {

@@ -1,8 +1,10 @@
 var express = require("express");
 var router = express.Router();
+let { checkLogin, checkRole } = require('../utils/authHandler')
 
 let roleModel = require("../schemas/roles");
 
+router.use(checkLogin, checkRole('admin'));
 
 router.get("/", async function (req, res, next) {
     let roles = await roleModel.find({ isDeleted: false });

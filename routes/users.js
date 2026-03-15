@@ -3,12 +3,14 @@ var router = express.Router();
 let bcrypt = require('bcrypt')
 let { userPostValidation, validateResult } =
   require('../utils/validationHandler')
-let { checkLogin } = require('../utils/authHandler')
+let { checkLogin, checkRole } = require('../utils/authHandler')
 
 let userController = require("../controllers/users");
+let userModel = require("../schemas/users");
 
 
-router.get("/", checkLogin, async function (req, res, next) {
+// admin, mod: được xem danh sách user (ReadAll)
+router.get("/", checkLogin, checkRole(['admin', 'mod']), async function (req, res, next) {
   let result = await userController.getAllUser();
   res.send(result)
 });
@@ -27,7 +29,7 @@ router.get("/:id",checkLogin, async function (req, res, next) {
   }
 });
 
-router.post("/", userPostValidation, validateResult,
+router.post("/", checkLogin, checkRole('admin'), userPostValidation, validateResult,
   async function (req, res, next) {
     try {
       let newItem = await userController.CreateAnUser(
@@ -46,7 +48,38 @@ router.post("/", userPostValidation, validateResult,
     }
   });
 
-router.put("/:id", async function (req, res, next) {
+// Đổi mật khẩu cho user đang đăng nhập với oldPassword và newPassword
+router.post("/change-password", checkLogin, async function (req, res, next) {
+  try {
+    let { oldPassword, newPassword } = req.body;
+
+    if (!oldPassword || !newPassword) {
+      return res.status(400).send({ message: "oldPassword và newPassword là bắt buộc" });
+    }
+
+    // Lấy user hiện tại theo id từ token
+    let user = await userModel.findOne({ _id: req.userId, isDeleted: false });
+    if (!user) {
+      return res.status(404).send({ message: "user not found" });
+    }
+
+    // Kiểm tra oldPassword đúng hay không
+    let isMatch = bcrypt.compareSync(oldPassword, user.password);
+    if (!isMatch) {
+      return res.status(400).send({ message: "oldPassword khong chinh xac" });
+    }
+
+    // Gán mật khẩu mới, pre-save hook sẽ tự hash
+    user.password = newPassword;
+    await user.save();
+
+    res.send({ message: "doi mat khau thanh cong" });
+  } catch (err) {
+    res.status(400).send({ message: err.message });
+  }
+});
+
+router.put("/:id", checkLogin, checkRole('admin'), async function (req, res, next) {
   try {
     let id = req.params.id;
     let updatedItem = await userModel.findOne({ _id: id, isDeleted: false })
@@ -63,7 +96,7 @@ router.put("/:id", async function (req, res, next) {
     res.status(400).send({ message: err.message });
   }
 });
-router.delete("/:id", async function (req, res, next) {
+router.delete("/:id", checkLogin, checkRole('admin'), async function (req, res, next) {
   try {
     let id = req.params.id;
     let updatedItem = await userModel.findByIdAndUpdate(
